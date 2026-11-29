@@ -1,0 +1,643 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Phase 3: Global Hardened Primitives
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isVerifiedSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateString(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userDocExists(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    // =========================================================================
+    // Pillar 2: Standalone Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+
+    function isValidCoordinates(coords) {
+      return coords is map &&
+        coords.keys().hasAll(['lat', 'lon']) &&
+        coords.keys().hasOnly(['lat', 'lon']) &&
+        coords.lat is number && coords.lat >= -90 && coords.lat <= 90 &&
+        coords.lon is number && coords.lon >= -180 && coords.lon <= 180;
+    }
+
+    function isValidPreferences(prefs) {
+      return prefs is map &&
+        prefs.keys().hasOnly([
+          'language',
+          'theme',
+          'notificationsEnabled',
+          'highAqiAlertThreshold',
+          'shareRegionInCommunity',
+          'preferredAqiScale'
+        ]) &&
+        (!('language' in prefs) || (prefs.language is string && prefs.language.size() >= 2 && prefs.language.size() <= 32)) &&
+        (!('theme' in prefs) || (prefs.theme in ['light', 'dark', 'system'])) &&
+        (!('notificationsEnabled' in prefs) || prefs.notificationsEnabled is bool) &&
+        (!('highAqiAlertThreshold' in prefs) || (prefs.highAqiAlertThreshold is number && prefs.highAqiAlertThreshold >= 25 && prefs.highAqiAlertThreshold <= 400)) &&
+        (!('shareRegionInCommunity' in prefs) || prefs.shareRegionInCommunity is bool) &&
+        (!('preferredAqiScale' in prefs) || (prefs.preferredAqiScale in ['us_aqi', 'european_aqi']));
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'country',
+          'city',
+          'lifestyle',
+          'householdSize',
+          'commutePreference',
+          'homeType',
+          'preferences',
+          'onboardingCompleted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'country',
+          'city',
+          'locationCoordinates',
+          'lifestyle',
+          'householdSize',
+          'commutePreference',
+          'dailyTravelDistanceKm',
+          'homeType',
+          'cookingFuel',
+          'outdoorActivityPreference',
+          'environmentalGoals',
+          'preferences',
+          'onboardingCompleted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.country is string && data.country.size() <= 100 &&
+        data.city is string && data.city.size() <= 120 &&
+        (!('locationCoordinates' in data) || data.locationCoordinates == null || isValidCoordinates(data.locationCoordinates)) &&
+        data.lifestyle in ['student', 'working_professional', 'family', 'senior_citizen', 'other'] &&
+        data.householdSize is int && data.householdSize >= 1 && data.householdSize <= 25 &&
+        data.commutePreference in ['public_transit', 'walk_cycle', 'carpool', 'private_car', 'ev_hybrid', 'remote', 'mixed'] &&
+        (!('dailyTravelDistanceKm' in data) || data.dailyTravelDistanceKm == null || (data.dailyTravelDistanceKm is number && data.dailyTravelDistanceKm >= 0 && data.dailyTravelDistanceKm <= 1000)) &&
+        data.homeType in ['apartment', 'independent_house', 'shared_housing', 'dormitory', 'other'] &&
+        (!('cookingFuel' in data) || data.cookingFuel == null || data.cookingFuel in ['electric_induction', 'piped_natural_gas', 'lpg_cylinder', 'biomass_solid', 'other', 'prefer_not_to_say']) &&
+        (!('outdoorActivityPreference' in data) || data.outdoorActivityPreference == null || (data.outdoorActivityPreference is string && data.outdoorActivityPreference.size() <= 160)) &&
+        (!('environmentalGoals' in data) || (
+          data.environmentalGoals is list &&
+          data.environmentalGoals.size() <= 8 &&
+          (data.environmentalGoals.size() == 0 || (data.environmentalGoals[0] is string && data.environmentalGoals[0].size() <= 80))
+        )) &&
+        isValidPreferences(data.preferences) &&
+        data.onboardingCompleted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoutine(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'date',
+          'locationName',
+          'aqiSnapshot',
+          'schedule',
+          'completedActivities',
+          'summary',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'date',
+          'locationName',
+          'aqiSnapshot',
+          'schedule',
+          'completedActivities',
+          'summary',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        isValidDateString(data.date) &&
+        data.locationName is string && data.locationName.size() <= 140 &&
+        data.aqiSnapshot is string && data.aqiSnapshot.size() <= 120 &&
+        data.schedule is list && data.schedule.size() <= 16 &&
+        (data.schedule.size() == 0 || data.schedule[0] is map) &&
+        data.completedActivities is list && data.completedActivities.size() <= 16 &&
+        (data.completedActivities.size() == 0 || (data.completedActivities[0] is string && data.completedActivities[0].size() <= 64)) &&
+        data.summary is string && data.summary.size() <= 600 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidActivity(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'activityType',
+          'description',
+          'date',
+          'quantity',
+          'unit',
+          'impactEstimate',
+          'verified',
+          'calculationAssumptions',
+          'sourceReference',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'activityType',
+          'description',
+          'date',
+          'quantity',
+          'unit',
+          'impactEstimate',
+          'verified',
+          'calculationAssumptions',
+          'sourceReference',
+          'createdAt'
+        ]) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        data.activityType in [
+          'public_transport',
+          'shared_journey',
+          'combined_errands',
+          'reusable_products',
+          'energy_saving',
+          'waste_reduction'
+        ] &&
+        data.description is string && data.description.size() >= 3 && data.description.size() <= 300 &&
+        isValidDateString(data.date) &&
+        data.quantity is number && data.quantity >= 0 && data.quantity <= 100000 &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 32 &&
+        data.impactEstimate is number && data.impactEstimate >= 0 && data.impactEstimate <= 100000 &&
+        data.verified is bool &&
+        data.calculationAssumptions is string && data.calculationAssumptions.size() <= 500 &&
+        data.sourceReference is string && data.sourceReference.size() <= 200 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidImpactRecord(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'date',
+          'transportEmissionsEstimate',
+          'energySavingsEstimate',
+          'wasteSavingsEstimate',
+          'totalEstimatedCO2eAvoided',
+          'actionsCount',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'date',
+          'transportEmissionsEstimate',
+          'energySavingsEstimate',
+          'wasteSavingsEstimate',
+          'totalEstimatedCO2eAvoided',
+          'actionsCount',
+          'updatedAt'
+        ]) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        isValidDateString(data.date) &&
+        data.transportEmissionsEstimate is number && data.transportEmissionsEstimate >= 0 && data.transportEmissionsEstimate <= 100000 &&
+        data.energySavingsEstimate is number && data.energySavingsEstimate >= 0 && data.energySavingsEstimate <= 100000 &&
+        data.wasteSavingsEstimate is number && data.wasteSavingsEstimate >= 0 && data.wasteSavingsEstimate <= 100000 &&
+        data.totalEstimatedCO2eAvoided is number && data.totalEstimatedCO2eAvoided >= 0 && data.totalEstimatedCO2eAvoided <= 300000 &&
+        data.actionsCount is int && data.actionsCount >= 0 && data.actionsCount <= 1000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatThread(data, uid) {
+      return data.keys().hasAll(['uid', 'title', 'language', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'title', 'language', 'createdAt', 'updatedAt']) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.language is string && data.language.size() >= 2 && data.language.size() <= 32 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, uid) {
+      return data.keys().hasAll(['uid', 'role', 'content', 'timestamp']) &&
+        data.keys().hasOnly(['uid', 'role', 'content', 'timestamp']) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        data.role in ['user', 'assistant'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 8000 &&
+        data.timestamp is timestamp;
+    }
+
+    function isValidSavedRecommendation(data, uid) {
+      return data.keys().hasAll(['uid', 'title', 'description', 'category', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'title', 'description', 'category', 'createdAt']) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 1000 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCommunityChallenge(data) {
+      return data.keys().hasAll([
+          'title',
+          'description',
+          'category',
+          'regionLabel',
+          'weekLabel',
+          'creatorUid',
+          'creatorDisplayName',
+          'participantCount',
+          'visibility',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title',
+          'description',
+          'category',
+          'regionLabel',
+          'weekLabel',
+          'creatorUid',
+          'creatorDisplayName',
+          'participantCount',
+          'visibility',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 600 &&
+        data.category in ['commute', 'energy', 'cleanup', 'awareness', 'waste'] &&
+        data.regionLabel is string && data.regionLabel.size() >= 2 && data.regionLabel.size() <= 80 &&
+        data.weekLabel is string && data.weekLabel.size() >= 2 && data.weekLabel.size() <= 40 &&
+        isValidId(data.creatorUid) &&
+        data.creatorDisplayName is string && data.creatorDisplayName.size() >= 1 && data.creatorDisplayName.size() <= 60 &&
+        data.participantCount is int && data.participantCount >= 0 && data.participantCount <= 1000000 &&
+        data.visibility == 'public' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParticipant(data, challengeId, participantId) {
+      return data.keys().hasAll(['uid', 'challengeId', 'displayName', 'joinedAt']) &&
+        data.keys().hasOnly(['uid', 'challengeId', 'displayName', 'joinedAt']) &&
+        data.uid == request.auth.uid &&
+        participantId == request.auth.uid &&
+        data.challengeId == challengeId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.joinedAt is timestamp;
+    }
+
+    function isValidCommunityTip(data) {
+      return data.keys().hasAll([
+          'authorUid',
+          'authorDisplayName',
+          'category',
+          'regionLabel',
+          'title',
+          'body',
+          'visibility',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorUid',
+          'authorDisplayName',
+          'category',
+          'regionLabel',
+          'title',
+          'body',
+          'visibility',
+          'createdAt'
+        ]) &&
+        isValidId(data.authorUid) &&
+        data.authorDisplayName is string && data.authorDisplayName.size() >= 1 && data.authorDisplayName.size() <= 60 &&
+        data.category in ['indoor_air', 'commute', 'energy', 'waste', 'awareness'] &&
+        data.regionLabel is string && data.regionLabel.size() >= 2 && data.regionLabel.size() <= 80 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() >= 10 && data.body.size() <= 800 &&
+        data.visibility == 'public' &&
+        data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Private User Root & Subcollections (Pillar 1 + Pillar 6 PII Isolation)
+    // =========================================================================
+
+    match /users/{uid} {
+      allow get: if isOwner(uid) && isValidId(uid);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(uid) &&
+        isValidId(uid) &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(uid) &&
+        isValidId(uid) &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'country',
+          'city',
+          'locationCoordinates',
+          'lifestyle',
+          'householdSize',
+          'commutePreference',
+          'dailyTravelDistanceKm',
+          'homeType',
+          'cookingFuel',
+          'outdoorActivityPreference',
+          'environmentalGoals',
+          'preferences',
+          'onboardingCompleted',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedOwner(uid) && isValidId(uid);
+
+      match /routines/{routineId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(routineId);
+        allow list: if isOwner(uid) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(routineId) &&
+          isValidRoutine(incoming(), uid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userDocExists(uid);
+
+        allow update: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(routineId) &&
+          isValidRoutine(incoming(), uid) &&
+          incoming().uid == existing().uid &&
+          incoming().date == existing().date &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action: Toggle completed activities
+            incoming().diff(existing()).affectedKeys().hasOnly(['completedActivities', 'updatedAt']) ||
+            // Action: Edit or regenerate routine schedule
+            incoming().diff(existing()).affectedKeys().hasOnly(['locationName', 'aqiSnapshot', 'schedule', 'completedActivities', 'summary', 'updatedAt'])
+          ) &&
+          userDocExists(uid);
+
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(routineId);
+      }
+
+      match /activities/{activityId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(activityId);
+        allow list: if isOwner(uid) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(activityId) &&
+          isValidActivity(incoming(), uid) &&
+          incoming().createdAt == request.time &&
+          userDocExists(uid);
+
+        allow update: if false;
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(activityId);
+      }
+
+      match /impact/{recordId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(recordId);
+        allow list: if isOwner(uid) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(recordId) &&
+          isValidImpactRecord(incoming(), uid) &&
+          incoming().updatedAt == request.time &&
+          userDocExists(uid);
+
+        allow update: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(recordId) &&
+          isValidImpactRecord(incoming(), uid) &&
+          incoming().uid == existing().uid &&
+          incoming().date == existing().date &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'transportEmissionsEstimate',
+            'energySavingsEstimate',
+            'wasteSavingsEstimate',
+            'totalEstimatedCO2eAvoided',
+            'actionsCount',
+            'updatedAt'
+          ]) &&
+          userDocExists(uid);
+
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(recordId);
+      }
+
+      match /chats/{chatId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(chatId);
+        allow list: if isOwner(uid) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(chatId) &&
+          isValidChatThread(incoming(), uid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userDocExists(uid);
+
+        allow update: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(chatId) &&
+          isValidChatThread(incoming(), uid) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'language', 'updatedAt']) &&
+          userDocExists(uid);
+
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(chatId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(uid) && isValidId(uid) && isValidId(chatId) && isValidId(messageId);
+          allow list: if isOwner(uid) && resource.data.uid == request.auth.uid;
+
+          allow create: if isVerifiedOwner(uid) &&
+            isValidId(uid) &&
+            isValidId(chatId) &&
+            isValidId(messageId) &&
+            isValidChatMessage(incoming(), uid) &&
+            incoming().timestamp == request.time &&
+            exists(/databases/$(database)/documents/users/$(uid)/chats/$(chatId));
+
+          allow update: if false;
+          allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(chatId) && isValidId(messageId);
+        }
+      }
+
+      match /savedRecommendations/{recommendationId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(recommendationId);
+        allow list: if isOwner(uid) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(recommendationId) &&
+          isValidSavedRecommendation(incoming(), uid) &&
+          incoming().createdAt == request.time &&
+          userDocExists(uid);
+
+        allow update: if false;
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(recommendationId);
+      }
+    }
+
+    // =========================================================================
+    // Public Privacy-Safe Community Collections (Pillar 7 Atomicity + Pillar 8)
+    // =========================================================================
+
+    match /communityChallenges/{challengeId} {
+      allow get: if isSignedIn() && isValidId(challengeId) && existing().visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(challengeId) &&
+        isValidCommunityChallenge(incoming()) &&
+        incoming().creatorUid == request.auth.uid &&
+        incoming().participantCount == 1 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/communityChallenges/$(challengeId)/participants/$(request.auth.uid));
+
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(challengeId) &&
+        isValidCommunityChallenge(incoming()) &&
+        incoming().creatorUid == existing().creatorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Join challenge atomically with participant doc creation
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['participantCount', 'updatedAt']) &&
+            incoming().participantCount == existing().participantCount + 1 &&
+            !exists(/databases/$(database)/documents/communityChallenges/$(challengeId)/participants/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/communityChallenges/$(challengeId)/participants/$(request.auth.uid))
+          ) ||
+          // Action: Leave challenge atomically with participant doc deletion
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['participantCount', 'updatedAt']) &&
+            incoming().participantCount == existing().participantCount - 1 &&
+            exists(/databases/$(database)/documents/communityChallenges/$(challengeId)/participants/$(request.auth.uid)) &&
+            !existsAfter(/databases/$(database)/documents/communityChallenges/$(challengeId)/participants/$(request.auth.uid))
+          ) ||
+          // Action: Creator edits challenge description/week
+          (
+            existing().creatorUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'weekLabel', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedSignedIn() &&
+        isValidId(challengeId) &&
+        existing().creatorUid == request.auth.uid;
+
+      match /participants/{participantId} {
+        allow get: if isSignedIn() && isValidId(challengeId) && isValidId(participantId) && participantId == request.auth.uid;
+        allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedSignedIn() &&
+          isValidId(challengeId) &&
+          isValidId(participantId) &&
+          isValidParticipant(incoming(), challengeId, participantId) &&
+          incoming().joinedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/communityChallenges/$(challengeId)) &&
+          (
+            !exists(/databases/$(database)/documents/communityChallenges/$(challengeId)) ||
+            getAfter(/databases/$(database)/documents/communityChallenges/$(challengeId)).data.participantCount ==
+              get(/databases/$(database)/documents/communityChallenges/$(challengeId)).data.participantCount + 1
+          );
+
+        allow update: if false;
+
+        allow delete: if isVerifiedSignedIn() &&
+          isValidId(challengeId) &&
+          isValidId(participantId) &&
+          participantId == request.auth.uid &&
+          (
+            !existsAfter(/databases/$(database)/documents/communityChallenges/$(challengeId)) ||
+            getAfter(/databases/$(database)/documents/communityChallenges/$(challengeId)).data.participantCount ==
+              get(/databases/$(database)/documents/communityChallenges/$(challengeId)).data.participantCount - 1
+          );
+      }
+    }
+
+    match /communityTips/{tipId} {
+      allow get: if isSignedIn() && isValidId(tipId) && existing().visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(tipId) &&
+        isValidCommunityTip(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedSignedIn() &&
+        isValidId(tipId) &&
+        existing().authorUid == request.auth.uid;
+    }
+  }
+}

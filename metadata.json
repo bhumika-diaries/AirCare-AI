@@ -1,0 +1,6 @@
+{
+  "name": "AirCare AI",
+  "description": "Breathe Better. Live Smarter. Full-stack global air pollution assistant with real environmental monitoring, personalized low-emission daily planning, indoor air guidance, impact tracking, and Gemini AI support.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

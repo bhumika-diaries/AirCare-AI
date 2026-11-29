@@ -1,0 +1,558 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, location preferences, household context, and environmental goals.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "locationCoordinates": {
+          "type": "object",
+          "description": "Optional private latitude and longitude coordinates."
+        },
+        "lifestyle": {
+          "type": "string",
+          "enum": ["student", "working_professional", "family", "senior_citizen", "other"]
+        },
+        "householdSize": {
+          "type": "integer"
+        },
+        "commutePreference": {
+          "type": "string",
+          "enum": ["public_transit", "walk_cycle", "carpool", "private_car", "ev_hybrid", "remote", "mixed"]
+        },
+        "dailyTravelDistanceKm": {
+          "type": "number"
+        },
+        "homeType": {
+          "type": "string",
+          "enum": ["apartment", "independent_house", "shared_housing", "dormitory", "other"]
+        },
+        "cookingFuel": {
+          "type": "string",
+          "enum": ["electric_induction", "piped_natural_gas", "lpg_cylinder", "biomass_solid", "other", "prefer_not_to_say"]
+        },
+        "outdoorActivityPreference": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "environmentalGoals": {
+          "type": "array",
+          "description": "Up to 8 selected sustainability goals."
+        },
+        "preferences": {
+          "type": "object",
+          "description": "Language, theme, notification, and privacy preferences."
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "country",
+        "city",
+        "lifestyle",
+        "householdSize",
+        "commutePreference",
+        "homeType",
+        "preferences",
+        "onboardingCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyRoutine": {
+      "title": "DailyRoutine",
+      "description": "AI-generated personalized daily low-emission routine for a specific date.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "locationName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "aqiSnapshot": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "schedule": {
+          "type": "array",
+          "description": "Bounded array of up to 16 structured schedule items across Morning, Afternoon, Evening, and Night."
+        },
+        "completedActivities": {
+          "type": "array",
+          "description": "Bounded array of up to 16 completed activity IDs."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "date",
+        "locationName",
+        "aqiSnapshot",
+        "schedule",
+        "completedActivities",
+        "summary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SustainableActivity": {
+      "title": "SustainableActivity",
+      "description": "User-logged sustainable action with transparent emissions calculation and assumptions.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "activityType": {
+          "type": "string",
+          "enum": [
+            "public_transport",
+            "shared_journey",
+            "combined_errands",
+            "reusable_products",
+            "energy_saving",
+            "waste_reduction"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "impactEstimate": {
+          "type": "number"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "calculationAssumptions": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sourceReference": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "activityType",
+        "description",
+        "date",
+        "quantity",
+        "unit",
+        "impactEstimate",
+        "verified",
+        "calculationAssumptions",
+        "sourceReference",
+        "createdAt"
+      ]
+    },
+    "ImpactRecord": {
+      "title": "ImpactRecord",
+      "description": "Daily aggregated environmental impact estimate for a user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "transportEmissionsEstimate": {
+          "type": "number"
+        },
+        "energySavingsEstimate": {
+          "type": "number"
+        },
+        "wasteSavingsEstimate": {
+          "type": "number"
+        },
+        "totalEstimatedCO2eAvoided": {
+          "type": "number"
+        },
+        "actionsCount": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "date",
+        "transportEmissionsEstimate",
+        "energySavingsEstimate",
+        "wasteSavingsEstimate",
+        "totalEstimatedCO2eAvoided",
+        "actionsCount",
+        "updatedAt"
+      ]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "AirCare Assistant conversation metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "title", "language", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside an AirCare Assistant conversation.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "content", "timestamp"]
+    },
+    "SavedRecommendation": {
+      "title": "SavedRecommendation",
+      "description": "Bookmarked sustainable alternative or indoor air recommendation.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "title", "description", "category", "createdAt"]
+    },
+    "CommunityChallenge": {
+      "title": "CommunityChallenge",
+      "description": "Public, privacy-safe community sustainability challenge with no user PII.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 600
+        },
+        "category": {
+          "type": "string",
+          "enum": ["commute", "energy", "cleanup", "awareness", "waste"]
+        },
+        "regionLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "weekLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "participantCount": {
+          "type": "integer"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "category",
+        "regionLabel",
+        "weekLabel",
+        "creatorUid",
+        "creatorDisplayName",
+        "participantCount",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChallengeParticipant": {
+      "title": "ChallengeParticipant",
+      "description": "Participation record linking a user to a community challenge without exposing precise location or PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "challengeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "challengeId", "displayName", "joinedAt"]
+    },
+    "CommunityTip": {
+      "title": "CommunityTip",
+      "description": "Public environmental tip shared by community members without PII or home address.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "enum": ["indoor_air", "commute", "energy", "waste", "awareness"]
+        },
+        "regionLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 800
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorUid",
+        "authorDisplayName",
+        "category",
+        "regionLabel",
+        "title",
+        "body",
+        "visibility",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, household attributes, and preferences. Strictly owner-only."
+    },
+    "/users/{uid}/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/DailyRoutine" },
+      "description": "User's saved daily low-emission routines."
+    },
+    "/users/{uid}/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/SustainableActivity" },
+      "description": "User's logged sustainable actions and transparent emissions estimates."
+    },
+    "/users/{uid}/impact/{recordId}": {
+      "schema": { "$ref": "#/entities/ImpactRecord" },
+      "description": "Daily aggregated CO2e avoidance records per user."
+    },
+    "/users/{uid}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "User's AirCare AI Assistant conversation threads."
+    },
+    "/users/{uid}/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user's AirCare AI Assistant thread."
+    },
+    "/users/{uid}/savedRecommendations/{recommendationId}": {
+      "schema": { "$ref": "#/entities/SavedRecommendation" },
+      "description": "Bookmarked indoor air and sustainable lifestyle recommendations."
+    },
+    "/communityChallenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/CommunityChallenge" },
+      "description": "Public, privacy-safe community sustainability challenges."
+    },
+    "/communityChallenges/{challengeId}/participants/{participantId}": {
+      "schema": { "$ref": "#/entities/ChallengeParticipant" },
+      "description": "Participants enrolled in a community challenge."
+    },
+    "/communityTips/{tipId}": {
+      "schema": { "$ref": "#/entities/CommunityTip" },
+      "description": "Community-shared environmental tips without personal location details."
+    }
+  }
+}

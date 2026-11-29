@@ -1,0 +1,50 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "hosting": {
+    "public": "dist",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [
+      {
+        "source": "/api/getAirQuality",
+        "function": "getAirQuality"
+      },
+      {
+        "source": "/api/searchLocations",
+        "function": "searchLocations"
+      },
+      {
+        "source": "/api/getHistoricalAirQuality",
+        "function": "getHistoricalAirQuality"
+      },
+      {
+        "source": "/api/generateDailyRoutine",
+        "function": "generateDailyRoutine"
+      },
+      {
+        "source": "/api/chatWithAirCare",
+        "function": "chatWithAirCare"
+      },
+      {
+        "source": "/api/generateIndoorRecommendations",
+        "function": "generateIndoorRecommendations"
+      },
+      {
+        "source": "/api/calculateEnvironmentalImpact",
+        "function": "calculateEnvironmentalImpact"
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": ["node_modules", ".git", "firebase-debug.log"]
+    }
+  ]
+}
